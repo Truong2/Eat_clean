@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+/* Design tokens trích xuất từ bộ UI design (Eat_Clean_website_design) — xem docs/04-DESIGN-SYSTEM.md.
+   Preflight bật lại (mặc định) vì UI giờ dùng component Tailwind tự viết (không còn dựa vào antd cho phần
+   hiển thị); antd chỉ còn giữ lại "message" toast + "Modal.confirm" (giữ nguyên style mặc định của nó). */
+@theme {
+  --font-sans: var(--next-font-sans), system-ui, sans-serif;
+  --font-mono: var(--next-font-mono), ui-monospace, monospace;
+
+  --color-cream: #F1EFE7; /* nền toàn trang */
+  --color-paper: #FAF7F0; /* nền panel/card lớn */
+
+  --color-ink: #16211B; /* text chính */
+  --color-ink-muted: #5E6C63; /* text phụ */
+  --color-ink-faint: #8A9690; /* text mờ / placeholder label */
+  --color-ink-disabled: #A9B2AC;
+
+  --color-line: #E6E2D6; /* border chuẩn */
+  --color-line-strong: #D9D5C7; /* border đậm hơn (section divider) */
+  --color-line-hairline: #F1EEE4; /* border mảnh trong bảng */
+
+  --color-brand-900: #16332A; /* sidebar admin */
+  --color-brand-800: #1D5136; /* xanh đậm — hero, CTA phụ, mobile topbar admin */
+  --color-brand-600: #2F7A4C; /* xanh chính — CTA chính, link active */
+  --color-brand-100: #EAF3ED; /* nền xanh nhạt */
+  --color-brand-200: #CFE3D6; /* border xanh nhạt */
+
+  --color-accent-600: #E0762A; /* cam — CTA chính storefront, badge giỏ hàng */
+  --color-accent-100: #FDF2E7;
+
+  --color-warn-bg: #FEF7E6;
+  --color-warn-border: #EBD79A;
+  --color-warn-text: #8A6A12;
+  --color-warn-dot: #D9A521;
+
+  --color-danger: #DC2626;
+  --color-danger-bg: #FEF3F2;
+  --color-danger-border: #F5B5AE;
+  --color-danger-text: #B42318;
+
+  --color-info-bg: #E7F0FB;
+  --color-info-text: #1D4ED8;
+  --color-info-dot: #2563EB;
+
+  --color-violet-bg: #F1EBFD;
+  --color-violet-text: #6D28D9;
+  --color-violet-dot: #7C3AED;
+
+  --color-surface-muted: #F6F4EC; /* nền header bảng */
+
+  --radius-card: 14px;
+  --radius-card-lg: 22px;
+  --radius-control: 10px;
+
+  --shadow-card: 0 18px 40px -28px rgba(22, 33, 27, .35);
+}
+
+/* v3's theme.extend.minHeight.touch có no direct @theme namespace ở v4 (min-h-* không theme hóa
+   độc lập như color/radius/shadow) — định nghĩa qua @utility thay thế. */
+@utility min-h-touch {
+  min-height: 44px;
+}
+
+html {
+  background: #F1EFE7;
+}
+
+body {
+  margin: 0;
+  background: #F1EFE7;
+  color: #16211B;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Ẩn spinner mặc định của input number để QuantityStepper tự vẽ nút +/- */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}

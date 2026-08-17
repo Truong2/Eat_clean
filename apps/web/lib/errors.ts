@@ -1,0 +1,17 @@
+export const ErrorMessages: Record<string, string> = {
+  AUTH_001: "Sai tên đăng nhập hoặc mật khẩu.",
+  AUTH_002: "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
+  VAL_001: "Vui lòng kiểm tra lại thông tin đã nhập.",
+  CART_001: "Giỏ hàng của bạn đang trống.",
+  PRODUCT_001: "Không tìm thấy sản phẩm.",
+  PRODUCT_002: "Lựa chọn này hiện đã hết hàng.",
+  PRODUCT_003: "Tổ hợp lựa chọn không hợp lệ.",
+  PAYMENT_001: "Cửa hàng chưa cấu hình mã QR thanh toán, vui lòng liên hệ trực tiếp.",
+  PAYMENT_002: "Đơn hàng này đã được xác nhận thanh toán.",
+  PAYMENT_003: "Không thể xác nhận thanh toán ở trạng thái hiện tại.",
+  ORDER_001: "Không tìm thấy đơn hàng.",
+  ORDER_002: "Một số sản phẩm trong giỏ đã thay đổi hoặc hết hàng, vui lòng kiểm tra lại.",
+  ORDER_003: "Không thể chuyển sang trạng thái này.",
+  ORDER_004: "Đơn hàng đã được ghi nhận trước đó.",
+  MEDIA_001: "Tải ảnh lên thất bại, vui lòng thử lại.",
+};

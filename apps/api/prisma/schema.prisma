@@ -1,0 +1,263 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AvailabilityStatus {
+  AVAILABLE
+  OUT_OF_STOCK
+}
+
+enum AdminUserStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum OrderStatus {
+  NEW
+  CONFIRMED
+  PREPARING
+  DELIVERING
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+}
+
+enum NotificationType {
+  NEW_ORDER
+  PAYMENT_CONFIRMED
+}
+
+model AdminUser {
+  id           String          @id @default(uuid()) @db.Uuid
+  loginName    String          @unique @map("login_name") @db.VarChar(255)
+  passwordHash String          @map("password_hash") @db.VarChar(255)
+  status       AdminUserStatus @default(ACTIVE)
+  lastLoginAt  DateTime?       @map("last_login_at")
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+
+  sessions          AdminSession[]
+  confirmedPayments OrderPayment[]       @relation("PaymentConfirmedBy")
+  statusChanges     OrderStatusHistory[]
+  createdQrConfigs  PaymentQrConfig[]
+
+  @@map("admin_users")
+}
+
+model AdminSession {
+  id          String    @id @default(uuid()) @db.Uuid
+  adminUserId String    @map("admin_user_id") @db.Uuid
+  tokenHash   String    @unique @map("token_hash") @db.VarChar(255)
+  expiresAt   DateTime  @map("expires_at")
+  revokedAt   DateTime? @map("revoked_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  adminUser AdminUser @relation(fields: [adminUserId], references: [id])
+
+  @@map("admin_sessions")
+}
+
+model Product {
+  id                 String             @id @default(uuid()) @db.Uuid
+  name               String             @db.VarChar(200)
+  slug               String             @unique @db.VarChar(220)
+  description        String?            @db.Text
+  availabilityStatus AvailabilityStatus @default(AVAILABLE) @map("availability_status")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+
+  images      ProductImage[]
+  variants    ProductVariant[]
+  packages    ProductPackage[]
+  sellOptions ProductSellOption[]
+  orderItems  OrderItem[]
+
+  @@map("products")
+}
+
+model ProductVariant {
+  id                 String             @id @default(uuid()) @db.Uuid
+  productId          String             @map("product_id") @db.Uuid
+  name               String             @db.VarChar(120)
+  availabilityStatus AvailabilityStatus @default(AVAILABLE) @map("availability_status")
+  displayOrder       Int                @default(0) @map("display_order")
+
+  product     Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sellOptions ProductSellOption[]
+
+  @@map("product_variants")
+}
+
+model ProductPackage {
+  id           String @id @default(uuid()) @db.Uuid
+  productId    String @map("product_id") @db.Uuid
+  label        String @db.VarChar(80)
+  displayOrder Int    @default(0) @map("display_order")
+
+  product     Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sellOptions ProductSellOption[]
+
+  @@map("product_packages")
+}
+
+model ProductSellOption {
+  id                 String             @id @default(uuid()) @db.Uuid
+  productId          String             @map("product_id") @db.Uuid
+  variantId          String?            @map("variant_id") @db.Uuid
+  packageId          String?            @map("package_id") @db.Uuid
+  price              Decimal            @db.Decimal(12, 0)
+  availabilityStatus AvailabilityStatus @default(AVAILABLE) @map("availability_status")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+
+  product    Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant    ProductVariant? @relation(fields: [variantId], references: [id])
+  package    ProductPackage? @relation(fields: [packageId], references: [id])
+  orderItems OrderItem[]
+
+  @@unique([productId, variantId, packageId], name: "uniq_sell_option_combo")
+  @@index([productId, availabilityStatus])
+  @@map("product_sell_options")
+}
+
+model ProductImage {
+  id         String   @id @default(uuid()) @db.Uuid
+  productId  String   @map("product_id") @db.Uuid
+  objectKey  String   @map("object_key") @db.VarChar(500)
+  publicUrl  String   @map("public_url") @db.Text
+  sortOrder  Int      @default(0) @map("sort_order")
+  isPrimary  Boolean  @default(false) @map("is_primary")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@map("product_images")
+}
+
+model Order {
+  id                    String      @id @default(uuid()) @db.Uuid
+  orderCode             String      @unique @map("order_code") @db.VarChar(40)
+  publicAccessTokenHash String      @map("public_access_token_hash") @db.VarChar(255)
+  customerName          String      @map("customer_name") @db.VarChar(100)
+  phone                 String      @db.VarChar(20)
+  deliveryAddress       String      @map("delivery_address") @db.VarChar(500)
+  note                  String?     @db.VarChar(1000)
+  subtotal              Decimal     @db.Decimal(12, 0)
+  orderStatus           OrderStatus @default(NEW) @map("order_status")
+  idempotencyKey        String      @unique @map("idempotency_key") @db.VarChar(100)
+  createdAt              DateTime    @default(now()) @map("created_at")
+  updatedAt             DateTime    @updatedAt @map("updated_at")
+
+  items         OrderItem[]
+  payment       OrderPayment?
+  statusHistory OrderStatusHistory[]
+  notifications AdminNotification[]
+
+  @@index([createdAt(sort: Desc)])
+  @@index([orderStatus, createdAt(sort: Desc)])
+  @@map("orders")
+}
+
+model OrderItem {
+  id                  String  @id @default(uuid()) @db.Uuid
+  orderId             String  @map("order_id") @db.Uuid
+  productId           String? @map("product_id") @db.Uuid
+  sellOptionId        String? @map("sell_option_id") @db.Uuid
+  productNameSnapshot String  @map("product_name_snapshot") @db.VarChar(200)
+  variantSnapshot     String? @map("variant_snapshot") @db.VarChar(120)
+  packageSnapshot     String? @map("package_snapshot") @db.VarChar(80)
+  unitPrice           Decimal @map("unit_price") @db.Decimal(12, 0)
+  quantity            Int
+  lineTotal           Decimal @map("line_total") @db.Decimal(12, 0)
+
+  order      Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product    Product?           @relation(fields: [productId], references: [id])
+  sellOption ProductSellOption? @relation(fields: [sellOptionId], references: [id])
+
+  @@map("order_items")
+}
+
+model OrderPayment {
+  id                 String        @id @default(uuid()) @db.Uuid
+  orderId            String        @unique @map("order_id") @db.Uuid
+  qrConfigId         String?       @map("qr_config_id") @db.Uuid
+  amount             Decimal       @db.Decimal(12, 0)
+  status             PaymentStatus @default(PENDING)
+  confirmedByAdminId String?       @map("confirmed_by_admin_id") @db.Uuid
+  confirmedAt        DateTime?     @map("confirmed_at")
+  createdAt          DateTime      @default(now()) @map("created_at")
+  updatedAt          DateTime      @updatedAt @map("updated_at")
+
+  order            Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  qrConfig         PaymentQrConfig? @relation(fields: [qrConfigId], references: [id])
+  confirmedByAdmin AdminUser?       @relation("PaymentConfirmedBy", fields: [confirmedByAdminId], references: [id])
+
+  @@index([status, updatedAt])
+  @@map("order_payments")
+}
+
+model OrderStatusHistory {
+  id               String       @id @default(uuid()) @db.Uuid
+  orderId          String       @map("order_id") @db.Uuid
+  fromStatus       OrderStatus? @map("from_status")
+  toStatus         OrderStatus  @map("to_status")
+  changedByAdminId String?      @map("changed_by_admin_id") @db.Uuid
+  reason           String?      @db.VarChar(500)
+  createdAt        DateTime     @default(now()) @map("created_at")
+
+  order          Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  changedByAdmin AdminUser? @relation(fields: [changedByAdminId], references: [id])
+
+  @@map("order_status_history")
+}
+
+model PaymentQrConfig {
+  id               String   @id @default(uuid()) @db.Uuid
+  objectKey        String   @map("object_key") @db.VarChar(500)
+  imageUrl         String   @map("image_url") @db.Text
+  isActive         Boolean  @default(false) @map("is_active")
+  createdByAdminId String   @map("created_by_admin_id") @db.Uuid
+  activatedAt      DateTime @map("activated_at")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  createdByAdmin AdminUser      @relation(fields: [createdByAdminId], references: [id])
+  payments       OrderPayment[]
+
+  @@map("payment_qr_configs")
+}
+
+model AdminNotification {
+  id             String           @id @default(uuid()) @db.Uuid
+  type           NotificationType
+  relatedOrderId String?          @map("related_order_id") @db.Uuid
+  title          String           @db.VarChar(200)
+  content        String           @db.VarChar(1000)
+  isRead         Boolean          @default(false) @map("is_read")
+  createdAt      DateTime         @default(now()) @map("created_at")
+  readAt         DateTime?        @map("read_at")
+
+  relatedOrder Order? @relation(fields: [relatedOrderId], references: [id])
+
+  @@index([isRead, createdAt(sort: Desc)])
+  @@map("admin_notifications")
+}
+
+model StorefrontSettings {
+  id                   Int      @id @default(1)
+  facebookUrl          String?  @map("facebook_url") @db.Text
+  zaloUrl              String?  @map("zalo_url") @db.Text
+  phone                String?  @db.VarChar(20)
+  storeLocation        String   @map("store_location") @db.VarChar(255)
+  freeDeliveryRadiusKm Decimal  @default(5) @map("free_delivery_radius_km") @db.Decimal(5, 2)
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  @@map("storefront_settings")
+}

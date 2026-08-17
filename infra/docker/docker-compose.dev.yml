@@ -1,0 +1,32 @@
+# Chạy Postgres + MinIO cho local dev; api/web chạy trực tiếp bằng `pnpm dev:api` / `pnpm dev:web`
+# (không cần build Docker image lúc dev để hot-reload nhanh).
+name: eat-clean-dev
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: eatclean
+      POSTGRES_PASSWORD: eatclean
+      POSTGRES_DB: eatclean_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata_dev:/var/lib/postgresql/data
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata_dev:/data
+
+volumes:
+  pgdata_dev:
+  miniodata_dev:

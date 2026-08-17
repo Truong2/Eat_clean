@@ -1,0 +1,57 @@
+name: eat-clean
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY}
+    volumes:
+      - miniodata:/data
+    networks: [internal]
+    ports:
+      - "127.0.0.1:9001:9001" # console — chỉ bind localhost, KHÔNG expose public
+
+  api:
+    image: ghcr.io/${GHCR_NAMESPACE}/eat-clean-api:${IMAGE_TAG}
+    restart: unless-stopped
+    env_file: .env.production
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [internal]
+    ports:
+      - "127.0.0.1:4000:4000" # chỉ Nginx trên host mới reach được
+
+  web:
+    image: ghcr.io/${GHCR_NAMESPACE}/eat-clean-web:${IMAGE_TAG}
+    restart: unless-stopped
+    env_file: .env.production
+    depends_on: [api]
+    networks: [internal]
+    ports:
+      - "127.0.0.1:3000:3000"
+
+networks:
+  internal:
+    driver: bridge
+
+volumes:
+  pgdata:
+  miniodata:
